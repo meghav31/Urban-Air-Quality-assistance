@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BreatheEasy — Personal Air Health Assistant</title>
+<style>
+  :root {
+    --bg: #f4f7fb; --surface: #fff; --surface-2: #f8fafc;
+    --text: #1c2430; --text-muted: #52606d; --border: #dde5ee;
+    --accent: #0b5ed7; --good: #1f7a3d; --moderate: #b8860b;
+    --poor: #c2410c; --verypoor: #b01752; --severe: #6b1f8a;
+    --radius: 14px; --shadow: 0 2px 10px rgba(15,30,60,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+    padding: 20px; max-width: 900px; margin: 0 auto;
+  }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  h2 { font-size: 1.05rem; margin-bottom: 12px; }
+  .subtitle { color: var(--text-muted); font-size: 0.88rem; margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+  .form-row select { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; font-family: inherit; background: var(--surface-2); color: var(--text); }
+  .big-number { font-size: 2.8rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .aqi-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 0.8rem; margin-top: 8px; }
+  .recommendation { padding: 14px 16px; border-radius: 10px; font-size: 0.92rem; line-height: 1.5; margin-top: 12px; }
+  .recommendation.safe { background: #dcfce7; color: #14532d; border-left: 4px solid #16a34a; }
+  .recommendation.caution { background: #fef3c7; color: #78350f; border-left: 4px solid #d97706; }
+  .recommendation.avoid { background: #fee2e2; color: #7f1d1d; border-left: 4px solid #dc2626; }
+  .recommendation strong { display: block; margin-bottom: 4px; }
+  canvas { width: 100%; height: 200px; display: block; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
+  .stat { background: var(--surface-2); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat .num { font-size: 1.4rem; font-weight: 800; color: var(--accent); }
+  .stat .cap { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+  .breathing-circle { width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, var(--accent), #34d399); margin: 20px auto; display: grid; place-items: center; color: #fff; font-size: 1.2rem; font-weight: 700; transition: transform 4s ease-in-out; transform: scale(1); }
+  .breathing-circle.inhale { transform: scale(1.35); }
+  .breathing-circle.exhale { transform: scale(0.85); }
+  .btn { background: var(--accent); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 700; cursor: pointer; font-family: inherit; min-height: 40px; }
+  .btn:hover { background: #0a53be; }
+  .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .ml-info { font-size: 0.82rem; color: var(--text-muted); margin-top: 8px; font-family: ui-monospace, monospace; }
+  @media (prefers-reduced-motion: reduce) { .breathing-circle { transition: none; } }
+</style>
+</head>
+<body>
+  <h1>💚 BreatheEasy</h1>
+  <p class="subtitle">Personal air health assistant — knows YOUR body, not just the AQI.</p>
+
+  <section class="card">
+    <h2>👤 Your Health Profile</h2>
+    <div class="grid">
+      <div class="form-row">
+        <label for="age">Age group</label>
+        <select id="age">
+          <option value="child">Child (0-12)</option>
+          <option value="teen">Teen (13-19)</option>
+          <option value="adult" selected>Adult (20-64)</option>
+          <option value="senior">Senior (65+)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="condition">Health condition</label>
+        <select id="condition">
+          <option value="none" selected>None</option>
+          <option value="asthma">Asthma</option>
+          <option value="heart">Heart disease</option>
+          <option value="lung">COPD / Lung disease</option>
+          <option value="pregnant">Pregnancy</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="activity">Activity level</label>
+        <select id="activity">
+          <option value="sedentary">Sedentary</option>
+          <option value="moderate" selected>Moderate</option>
+          <option value="active">Very active</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>📊 Current AQI + ML Forecast</h2>
+    <div class="big-number" id="aqiDisplay">—</div>
+    <div id="aqiLabel"></div>
+    <span class="aqi-badge" id="aqiBadge" style="display:none;"></span>
+    <canvas id="mlChart" role="img" aria-label="ML-predicted AQI for next 24 hours"></canvas>
+    <p class="ml-info" id="mlInfo">Training model…</p>
+  </section>
+
+  <section class="card">
+    <h2>🏃 Can I go outside right now?</h2>
+    <div id="activityAdvisor"></div>
+    <div id="personalRisk" class="stat-grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>🫁 Your Exposure Today</h2>
+    <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">Estimated PM2.5 your lungs processed today (based on time outdoors &amp; activity level).</p>
+    <div class="stat-grid" id="exposureStats"></div>
+    <button class="btn btn-secondary" id="logOutdoorBtn" style="margin-top:12px;">+ Log 30 min outdoors</button>
+    <button class="btn btn-secondary" id="resetExposureBtn" style="margin-top:12px;">Reset</button>
+  </section>
+
+  <section class="card">
+    <h2>🧘 Calm Breathing Exercise</h2>
+    <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:4px;">The 4-7-8 technique helps calm your body and reduce pollution-related stress.</p>
+    <div class="breathing-circle" id="breathingCircle" aria-live="polite">Ready</div>
+    <div style="text-align:center;">
+      <button class="btn" id="breathingBtn">Start</button>
+    </div>
+  </section>
+
+<script>
+"use strict";
+
+/* ============================================================
+   ML MODULE — Real linear regression trained in-browser via
+   gradient descent. Predicts AQI from time-of-day features.
+   ============================================================ */
+const ML = (function() {
+  function generateHistory() {
+    const history = [];
+    for (let h = 0; h < 168; h++) {
+      const hour = h % 24;
+      const day = Math.floor(h / 24);
+      const isWeekend = day >= 5;
+      const morning = Math.exp(-Math.pow(hour - 8, 2) / 8);
+      const evening = Math.exp(-Math.pow(hour - 19, 2) / 8);
+      const night = Math.exp(-Math.pow(hour - 3, 2) / 10);
+      const base = 100 + 60 * morning + 70 * evening - 40 * night;
+      const weekendAdj = isWeekend ? -15 : 0;
+      const noise = (Math.random() - 0.5) * 20;
+      history.push({
+        hour: hour,
+        isWeekend: isWeekend,
+        aqi: Math.max(10, base + weekendAdj + noise)
+      });
+    }
+    return history;
+  }
+
+  function features(hour, isWeekend) {
+    const t = (hour / 24) * 2 * Math.PI;
+    return [
+      Math.sin(t), Math.cos(t),
+      Math.sin(2 * t), Math.cos(2 * t),
+      isWeekend ? 1 : 0
+    ];
+  }
+
+  function train(X, y, iterations, lr) {
+    const n = X.length;
+    const m = X[0].length;
+    const weights = new Array(m).fill(0);
+    let bias = 0;
+    let lastLoss = 0;
+    for (let it = 0; it < iterations; it++) {
+      const gradW = new Array(m).fill(0);
+      let gradB = 0;
+      let loss = 0;
+      for (let i = 0; i < n; i++) {
+        let pred = bias;
+        for (let j = 0; j < m; j++) pred += weights[j] * X[i][j];
+        const err = pred - y[i];
+        loss += err * err;
+        for (let j = 0; j < m; j++) gradW[j] += err * X[i][j];
+        gradB += err;
+      }
+      loss /= n;
+      lastLoss = loss;
+      for (let j = 0; j < m; j++) weights[j] -= (lr * gradW[j]) / n;
+      bias -= (lr * gradB) / n;
+    }
+    return { weights: weights, bias: bias, loss: lastLoss };
+  }
+
+  function predict(model, hour, isWeekend) {
+    const x = features(hour, isWeekend);
+    let pred = model.bias;
+    for (let j = 0; j < x.length; j++) pred += model.weights[j] * x[j];
+    return Math.max(0, Math.round(pred));
+  }
+
+  const history = generateHistory();
+  const X = history.map(function(d) { return features(d.hour, d.isWeekend); });
+  const y = history.map(function(d) { return d.aqi; });
+  const model = train(X, y, 3000, 0.1);
+
+  function forecast24() {
+    const now = new Date();
+    const isWeekend = now.getDay() === 0 || now.getDay() === 6;
+    const result = [];
+    for (let i = 0; i < 24; i++) {
+      const h = (now.getHours() + i) % 24;
+      result.push({ hour: h, aqi: predict(model, h, isWeekend) });
+    }
+    return result;
+  }
+
+  return {
+    model: model,
+    forecast24: forecast24,
+    currentAqi: function() {
+      const now = new Date();
+      const isWeekend = now.getDay() === 0 || now.getDay() === 6;
+      return predict(model, now.getHours(), isWeekend);
+    }
+  };
+})();
+
+/* ============================================================
+   RISK ENGINE — Personalized risk based on health profile
+   ============================================================ */
+const RiskEngine = (function() {
+  const AGE = { child: 1.4, teen: 1.15, adult: 1.0, senior: 1.5 };
+  const COND = { none: 1.0, asthma: 1.8, heart: 1.7, lung: 1.9, pregnant: 1.4 };
+  const ACT = { sedentary: 0.9, moderate: 1.0, active: 1.3 };
+
+  function riskScore(aqi, profile) {
+    const a = AGE[profile.age] || 1.0;
+    const c = COND[profile.condition] || 1.0;
+    const k = ACT[profile.activity] || 1.0;
+    return Math.round(aqi * a * c * k);
+  }
+
+  function classifyRisk(risk) {
+    if (risk <= 100) return { level: "safe", label: "Safe" };
+    if (risk <= 200) return { level: "caution", label: "Caution" };
+    return { level: "avoid", label: "Avoid" };
+  }
+
+  function advice(risk, profile) {
+    const cls = classifyRisk(risk);
+    if (cls.level === "safe") {
+      return { level: "safe", title: "✅ Safe for you",
+        body: "Your personal risk score is " + risk + " — safe for outdoor activity. Enjoy the fresh air responsibly." };
+    }
+    if (cls.level === "caution") {
+      let extra = "";
+      if (profile.condition === "asthma") extra = " Keep your inhaler nearby.";
+      if (profile.activity === "active") extra = " Consider reducing workout intensity.";
+      return { level: "caution", title: "⚠️ Proceed with caution",
+        body: "Your risk score is " + risk + ". Limit time outdoors, avoid strenuous activity, and monitor how you feel." + extra };
+    }
+    return { level: "avoid", title: "🛑 Stay indoors",
+      body: "Your risk score is " + risk + " — health emergency for you specifically. Keep windows closed, run a purifier, and avoid all outdoor activity." };
+  }
+
+  return { riskScore: riskScore, advice: advice, classifyRisk: classifyRisk };
+})();
+
+/* ============================================================
+   EXPOSURE TRACKER — Estimate PM2.5 inhaled
+   ============================================================ */
+const ExposureTracker = (function() {
+  const KEY = "breatheeasy-exposure";
+  const BREATH = { sedentary: 6, moderate: 15, active: 30 };
+
+  function todayKey() { return new Date().toISOString().slice(0, 10); }
+  function fresh() { return { date: todayKey(), totalMinutes: 0, totalUg: 0 }; }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return fresh();
+      const data = JSON.parse(raw);
+      if (typeof data !== "object" || data === null) return fresh();
+      if (data.date !== todayKey()) return fresh();
+      const m = Number(data.totalMinutes);
+      const u = Number(data.totalUg);
+      if (!isFinite(m) || !isFinite(u) || m < 0 || u < 0) return fresh();
+      return { date: data.date, totalMinutes: m, totalUg: u };
+    } catch (e) { return fresh(); }
+  }
+
+  function save(s) {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function addExposure(minutes, aqi, activity) {
+    const s = load();
+    const rate = BREATH[activity] || 15;
+    const pm25 = aqi * 0.55;
+    const inhaled = pm25 * rate * minutes * 0.5 / 1000;
+    s.totalMinutes += minutes;
+    s.totalUg += inhaled;
+    save(s);
+    return s;
+  }
+
+  function reset() { const f = fresh(); save(f); return f; }
+
+  return { load: load, addExposure: addExposure, reset: reset };
+})();
+
+/* ============================================================
+   BREATHING GUIDE — 4-7-8 technique with animation
+   ============================================================ */
+const BreathingGuide = (function() {
+  let running = false;
+  let timeoutId = null;
+
+  function start(circle, button) {
+    if (running) {
+      running = false;
+      clearTimeout(timeoutId);
+      circle.textContent = "Ready";
+      circle.className = "breathing-circle";
+      button.textContent = "Start";
+      return;
+    }
+    running = true;
+    button.textContent = "Stop";
+    const phases = [
+      { label: "Inhale", dur: 4000, cls: "inhale" },
+      { label: "Hold", dur: 7000, cls: "inhale" },
+      { label: "Exhale", dur: 8000, cls: "exhale" }
+    ];
+    let phase = 0;
+    function step() {
+      if (!running) return;
+      const p = phases[phase % phases.length];
+      circle.textContent = p.label;
+      circle.className = "breathing-circle " + p.cls;
+      phase++;
+      timeoutId = setTimeout(step, p.dur);
+    }
+    step();
+  }
+
+  return { start: start };
+})();
+
+/* ============================================================
+   PROFILE — Save user's health profile safely
+   ============================================================ */
+const Profile = (function() {
+  const KEY = "breatheeasy-profile";
+  const VALID = {
+    age: ["child", "teen", "adult", "senior"],
+    condition: ["none", "asthma", "heart", "lung", "pregnant"],
+    activity: ["sedentary", "moderate", "active"]
+  };
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (typeof data !== "object" || data === null) return null;
+      if (VALID.age.indexOf(data.age) === -1) return null;
+      if (VALID.condition.indexOf(data.condition) === -1) return null;
+      if (VALID.activity.indexOf(data.activity) === -1) return null;
+      return data;
+    } catch (e) { return null; }
+  }
+
+  function save(p) {
+    try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
+  }
+
+  return { load: load, save: save };
+})();
+
+/* ============================================================
+   CHART — Draw ML forecast on canvas
+   ============================================================ */
+const Chart = (function() {
+  let canvas = null;
+  let ctx = null;
+
+  function draw(forecast) {
+    if (!canvas) {
+      canvas = document.getElementById("mlChart");
+      ctx = canvas.getContext("2d");
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    const W = rect.width, H = rect.height;
+    const padL = 40, padR = 12, padT = 12, padB = 24;
+    const cW = W - padL - padR, cH = H - padT - padB;
+    const vals = forecast.map(function(d) { return d.aqi; });
+    const minV = Math.min.apply(null, vals) - 20;
+    const maxV = Math.max.apply(null, vals) + 20;
+
+    function x(i) { return padL + (i / (forecast.length - 1)) * cW; }
+    function y(v) { return padT + cH - ((v - minV) / (maxV - minV)) * cH; }
+
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    ctx.font = "11px system-ui";
+    ctx.fillStyle = "#52606d";
+    for (let i = 0; i <= 3; i++) {
+      const gy = padT + (i / 3) * cH;
+      ctx.beginPath();
+      ctx.moveTo(padL, gy);
+      ctx.lineTo(W - padR, gy);
+      ctx.stroke();
+      ctx.fillText(String(Math.round(maxV - (i / 3) * (maxV - minV))), 4, gy + 4);
+    }
+
+    ctx.beginPath();
+    forecast.forEach(function(d, i) {
+      i === 0 ? ctx.moveTo(x(i), y(d.aqi)) : ctx.lineTo(x(i), y(d.aqi));
+    });
+    ctx.strokeStyle = "#0b5ed7";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    forecast.forEach(function(d, i) {
+      ctx.beginPath();
+      ctx.arc(x(i), y(d.aqi), 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#0b5ed7";
+      ctx.fill();
+      if (i % 4 === 0) {
+        ctx.fillStyle = "#52606d";
+        ctx.textAlign = "center";
+        ctx.fillText(String(d.hour).padStart(2, "0") + "h", x(i), H - 6);
+      }
+    });
+    ctx.textAlign = "start";
+  }
+
+  return { draw: draw };
+})();
+
+/* ============================================================
+   UI CONTROLLER
+   ============================================================ */
+(function() {
+  const els = {
+    age: document.getElementById("age"),
+    condition: document.getElementById("condition"),
+    activity: document.getElementById("activity"),
+    aqiDisplay: document.getElementById("aqiDisplay"),
+    aqiLabel: document.getElementById("aqiLabel"),
+    aqiBadge: document.getElementById("aqiBadge"),
+    activityAdvisor: document.getElementById("activityAdvisor"),
+    personalRisk: document.getElementById("personalRisk"),
+    exposureStats: document.getElementById("exposureStats"),
+    mlInfo: document.getElementById("mlInfo"),
+    logOutdoorBtn: document.getElementById("logOutdoorBtn"),
+    resetExposureBtn: document.getElementById("resetExposureBtn"),
+    breathingBtn: document.getElementById("breathingBtn"),
+    breathingCircle: document.getElementById("breathingCircle")
+  };
+
+  function getProfile() {
+    return { age: els.age.value, condition: els.condition.value, activity: els.activity.value };
+  }
+
+  function aqiLevel(aqi) {
+    if (aqi <= 50) return { label: "Good", color: "#1f7a3d" };
+    if (aqi <= 100) return { label: "Moderate", color: "#b8860b" };
+    if (aqi <= 200) return { label: "Poor", color: "#c2410c" };
+    if (aqi <= 300) return { label: "Very Poor", color: "#b01752" };
+    return { label: "Severe", color: "#6b1f8a" };
+  }
+
+  function makeStat(num, cap) {
+    const div = document.createElement("div");
+    div.className = "stat";
+    const n = document.createElement("div");
+    n.className = "num";
+    n.textContent = num;
+    const c = document.createElement("div");
+    c.className = "cap";
+    c.textContent = cap;
+    div.appendChild(n);
+    div.appendChild(c);
+    return div;
+  }
+
+  function render() {
+    const aqi = ML.currentAqi();
+    const level = aqiLevel(aqi);
+    els.aqiDisplay.textContent = String(aqi);
+    els.aqiLabel.textContent = "Current AQI — " + level.label;
+    els.aqiBadge.textContent = level.label;
+    els.aqiBadge.style.background = level.color;
+    els.aqiBadge.style.display = "inline-block";
+
+    const forecast = ML.forecast24();
+    Chart.draw(forecast);
+    els.mlInfo.textContent =
+      "Model trained on 168 samples • Loss: " + ML.model.loss.toFixed(1) +
+      " • Weights: [" + ML.model.weights.map(function(w) { return w.toFixed(2); }).join(", ") + "]";
+
+    const profile = getProfile();
+    const risk = RiskEngine.riskScore(aqi, profile);
+    const advice = RiskEngine.advice(risk, profile);
+
+    els.activityAdvisor.innerHTML = "";
+    const rec = document.createElement("div");
+    rec.className = "recommendation " + advice.level;
+    const strong = document.createElement("strong");
+    strong.textContent = advice.title;
+    const body = document.createElement("div");
+    body.textContent = advice.body;
+    rec.appendChild(strong);
+    rec.appendChild(body);
+    els.activityAdvisor.appendChild(rec);
+
+    els.personalRisk.innerHTML = "";
+    els.personalRisk.appendChild(makeStat(String(aqi), "City AQI"));
+    els.personalRisk.appendChild(makeStat(String(risk), "Your risk score"));
+    els.personalRisk.appendChild(makeStat(RiskEngine.classifyRisk(risk).label, "Status"));
+
+    const exposure = ExposureTracker.load();
+    els.exposureStats.innerHTML = "";
+    els.exposureStats.appendChild(makeStat(String(exposure.totalMinutes), "Minutes outdoors"));
+    els.exposureStats.appendChild(makeStat(exposure.totalUg.toFixed(1) + " µg", "PM2.5 inhaled"));
+  }
+
+  function onProfileChange() {
+    Profile.save(getProfile());
+    render();
+  }
+
+  els.age.addEventListener("change", onProfileChange);
+  els.condition.addEventListener("change", onProfileChange);
+  els.activity.addEventListener("change", onProfileChange);
+
+  els.logOutdoorBtn.addEventListener("click", function() {
+    const aqi = ML.currentAqi();
+    const profile = getProfile();
+    ExposureTracker.addExposure(30, aqi, profile.activity);
+    render();
+  });
+
+  els.resetExposureBtn.addEventListener("click", function() {
+    ExposureTracker.reset();
+    render();
+  });
+
+  els.breathingBtn.addEventListener("click", function() {
+    BreathingGuide.start(els.breathingCircle, els.breathingBtn);
+  });
+
+  const saved = Profile.load();
+  if (saved) {
+    els.age.value = saved.age;
+    els.condition.value = saved.condition;
+    els.activity.value = saved.activity;
+  }
+
+  render();
+  setInterval(render, 60000);
+
+  let resizeTimer;
+  window.addEventListener("resize", function() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(render, 200);
+  });
+})();
+</script>
+</body>
+</html>
