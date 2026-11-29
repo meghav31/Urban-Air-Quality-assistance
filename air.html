@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="AirWatch — complete urban air quality platform: monitoring, interactive map, alerts, prediction, complaints, analytics, education, and admin tools." />
+<meta name="theme-color" content="#0b5ed7" />
+<title>AirWatch — Breathe Cleaner, Live Greener</title>
+<style>
+  :root {
+    --bg: #f4f7fb; --surface: #ffffff; --surface-2: #f8fafc;
+    --text: #1c2430; --text-muted: #52606d; --border: #dde5ee;
+    --accent: #0b5ed7; --accent-hover: #0a53be; --focus: #ffab00;
+    --shadow: 0 4px 18px rgba(15,30,60,0.08); --radius: 16px;
+    --good: #1f7a3d; --moderate: #b8860b; --poor: #c2410c;
+    --verypoor: #b01752; --severe: #6b1f8a;
+    --transition: 0.3s ease;
+    --map-bg: #eaf2f7; --map-street: #c5d2dc; --map-water: #7ec8e8;
+    --map-park: #b8e0b8; --map-industrial: #a8a8a8; --map-buildings: #b0b8c0;
+  }
+  [data-theme="dark"] {
+    --bg: #0b0f14; --surface: #151b23; --surface-2: #1c242e;
+    --text: #e8eef5; --text-muted: #a3b0bd; --border: #2a3644;
+    --accent: #5aa9ff; --accent-hover: #7bbcff; --focus: #ffd166;
+    --shadow: 0 4px 18px rgba(0,0,0,0.55);
+    --good: #4ade80; --moderate: #fbbf24; --poor: #fb923c;
+    --verypoor: #f472b6; --severe: #c084fc;
+    --map-bg: #131c25; --map-street: #2a3644; --map-water: #1e4a6b;
+    --map-park: #1e3a24; --map-industrial: #3a3a3a; --map-buildings: #2a3542;
+  }
+  *,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *,*::before,*::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55;
+    min-height: 100vh; padding-bottom: 40px;
+    transition: background var(--transition), color var(--transition);
+  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  .skip-link {
+    position: absolute; left: -9999px; top: 8px; z-index: 999;
+    background: var(--accent); color: #fff; padding: 10px 16px;
+    border-radius: 8px; text-decoration: none; font-weight: 600;
+  }
+  .skip-link:focus { left: 8px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0;
+    margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+
+  header {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 14px 20px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
+  .brand .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #34d399);
+    display: grid; place-items: center; color: #fff; font-size: 19px; flex-shrink: 0;
+  }
+  .brand .tagline { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+  .header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .location-select, .theme-toggle {
+    min-height: 44px; padding: 8px 14px;
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 999px;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+  }
+  .location-select:hover, .theme-toggle:hover { border-color: var(--accent); }
+  .theme-toggle { display: inline-flex; align-items: center; gap: 10px; }
+  .theme-toggle .track {
+    width: 42px; height: 22px; border-radius: 999px; background: var(--border);
+    position: relative; flex-shrink: 0; transition: background 0.3s ease;
+  }
+  .theme-toggle .thumb {
+    width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    position: absolute; top: 3px; left: 3px; transition: transform 0.3s ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  }
+  [data-theme="dark"] .theme-toggle .track { background: var(--accent); }
+  [data-theme="dark"] .theme-toggle .thumb { transform: translateX(20px); }
+
+  nav.tabs {
+    display: flex; gap: 6px; overflow-x: auto;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 8px 16px; position: sticky; top: 65px; z-index: 25;
+  }
+  .tab {
+    padding: 10px 16px; border-radius: 999px; border: 1px solid transparent;
+    background: transparent; color: var(--text-muted);
+    font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    white-space: nowrap; min-height: 40px; font-family: inherit;
+    transition: all 0.2s ease;
+  }
+  .tab:hover { background: var(--surface-2); color: var(--text); }
+  .tab[aria-selected="true"] { background: var(--accent); color: #fff; }
+
+  main { max-width: 1150px; margin: 0 auto; padding: 24px 16px; }
+  .panel[hidden] { display: none; }
+  .section-title {
+    font-size: 1.2rem; font-weight: 700; margin: 22px 0 12px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .section-title:first-child { margin-top: 0; }
+  .grid { display: grid; gap: 16px; }
+  .grid-auto { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
+    transition: background var(--transition), border-color var(--transition);
+  }
+
+  .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px; align-items: center; }
+  @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
+  .aqi-value { font-size: clamp(3rem, 10vw, 4.6rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .aqi-label { font-size: 1.05rem; font-weight: 600; margin-top: 6px; }
+  .aqi-meta { color: var(--text-muted); font-size: 0.9rem; margin-top: 8px; }
+  .aqi-badge { display: inline-block; padding: 6px 16px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 0.85rem; margin-top: 12px; }
+  .advice { padding: 16px 18px; border-radius: 12px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 0.95rem; line-height: 1.55; }
+  .advice strong { display: block; margin-bottom: 4px; }
+
+  .station { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .station .name { font-weight: 600; }
+  .station .sub { color: var(--text-muted); font-size: 0.82rem; margin-top: 2px; }
+  .pill { padding: 6px 14px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 0.82rem; white-space: nowrap; flex-shrink: 0; }
+
+  .chart-wrap { position: relative; }
+  canvas { width: 100%; height: 260px; display: block; }
+  .legend { display: flex; gap: 20px; margin-top: 12px; font-size: 0.85rem; color: var(--text-muted); flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  .pollutant { text-align: center; }
+  .pollutant .val { font-size: 1.7rem; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .pollutant .unit { font-size: 0.78rem; color: var(--text-muted); }
+  .pollutant .lbl { font-size: 0.85rem; color: var(--text-muted); }
+
+  .alert-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .alert-row:last-child { border-bottom: none; }
+  .alert-row .info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .alert-icon { font-size: 1.35rem; flex-shrink: 0; }
+  .alert-text strong { display: block; }
+  .alert-text p { font-size: 0.88rem; color: var(--text-muted); margin-top: 2px; }
+
+  .switch { position: relative; width: 48px; height: 28px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: var(--border); border-radius: 999px; cursor: pointer; transition: background 0.3s; }
+  .slider::before { content: ""; position: absolute; width: 20px; height: 20px; left: 4px; top: 4px; background: #fff; border-radius: 50%; transition: transform 0.3s; box-shadow: 0 1px 3px rgba(0,0,0,0.35); }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+
+  /* MAP */
+  .city-map { width: 100%; height: auto; display: block; border-radius: var(--radius); background: var(--map-bg); }
+  .map-marker { cursor: pointer; }
+  .map-marker:hover .pin-outer { transform: scale(1.15); }
+  .map-marker .pin-outer { transform-origin: center; transform-box: fill-box; transition: transform 0.2s ease; }
+  .map-legend { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; font-size: 0.82rem; color: var(--text-muted); }
+  .map-legend span { display: flex; align-items: center; gap: 5px; }
+
+  .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .form-row label { font-size: 0.88rem; font-weight: 600; }
+  .form-row input, .form-row select, .form-row textarea {
+    min-height: 44px; padding: 10px 14px;
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    font-size: 0.92rem; font-family: inherit;
+  }
+  .form-row textarea { min-height: 100px; resize: vertical; }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #fff; border: none; padding: 12px 24px; border-radius: 10px; font-size: 0.95rem; font-weight: 700; cursor: pointer; min-height: 44px; font-family: inherit; transition: background 0.2s ease; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; cursor: pointer; min-height: 40px; font-family: inherit; }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .btn-small { min-height: 32px; padding: 6px 12px; font-size: 0.8rem; }
+
+  .complaint-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .complaint-item:last-child { border-bottom: none; }
+  .complaint-icon { font-size: 1.6rem; flex-shrink: 0; }
+  .complaint-body { flex: 1; min-width: 0; }
+  .complaint-body strong { display: block; }
+  .complaint-body p { font-size: 0.88rem; color: var(--text-muted); margin-top: 4px; }
+  .complaint-meta { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+  .status-pending { background: #fef3c7; color: #92400e; }
+  .status-progress { background: #dbeafe; color: #1e40af; }
+  .status-resolved { background: #d1fae5; color: #065f46; }
+  [data-theme="dark"] .status-pending { background: #78350f; color: #fde68a; }
+  [data-theme="dark"] .status-progress { background: #1e3a8a; color: #bfdbfe; }
+  [data-theme="dark"] .status-resolved { background: #064e3b; color: #a7f3d0; }
+  .complaint-time { font-size: 0.75rem; color: var(--text-muted); }
+
+  /* ANALYTICS */
+  .stat-card { text-align: center; }
+  .stat-card .big { font-size: 2.2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+  .stat-card .cap { font-size: 0.85rem; color: var(--text-muted); margin-top: 6px; }
+  .bar-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .bar-label { flex: 0 0 100px; font-size: 0.85rem; font-weight: 600; }
+  @media (max-width: 500px) { .bar-label { flex: 0 0 80px; font-size: 0.78rem; } }
+  .bar-track { flex: 1; height: 20px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; }
+  .bar-value { flex: 0 0 50px; text-align: right; font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hot-zone { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .hot-zone:last-child { border-bottom: none; }
+  .hot-zone .rank { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 0.8rem; font-weight: 800; flex-shrink: 0; }
+  .hot-zone .info { flex: 1; min-width: 0; }
+  .hot-zone .info strong { display: block; font-size: 0.92rem; }
+  .hot-zone .info small { color: var(--text-muted); font-size: 0.78rem; }
+
+  /* EDUCATION */
+  .edu-item { padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .edu-item:last-child { border-bottom: none; }
+  .edu-item h3 { font-size: 1rem; margin-bottom: 6px; }
+  .edu-item p, .edu-item ul { font-size: 0.9rem; color: var(--text-muted); }
+  .edu-item ul { margin-left: 20px; margin-top: 6px; }
+  .edu-item li { margin-bottom: 4px; }
+  .aqi-scale { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .aqi-scale > div { flex: 1; min-width: 100px; padding: 10px; border-radius: 10px; text-align: center; color: #fff; }
+  .aqi-scale .lbl { font-size: 0.78rem; font-weight: 700; }
+  .aqi-scale .rng { font-size: 0.72rem; opacity: 0.9; margin-top: 2px; }
+  .pollutant-card { padding: 16px; }
+  .pollutant-card .icon { font-size: 1.6rem; }
+  .pollutant-card h4 { margin: 6px 0 4px; font-size: 1rem; }
+  .pollutant-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
+  .faq-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .faq-item:last-child { border-bottom: none; }
+  .faq-item summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; padding: 4px 0; }
+  .faq-item summary:hover { color: var(--accent); }
+  .faq-item p { padding: 8px 0 4px; font-size: 0.88rem; color: var(--text-muted); }
+
+  .eco-tip { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
+  .eco-tip .icon { font-size: 1.4rem; flex-shrink: 0; }
+  .eco-tip p { font-size: 0.92rem; }
+  .eco-tip strong { display: block; margin-bottom: 2px; }
+  .impact-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-top: 12px; }
+  .impact-item { background: var(--surface-2); border-radius: 12px; padding: 14px; text-align: center; }
+  .impact-item .num { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+  .impact-item .cap { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+
+  .live-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; color: var(--good); margin-left: 8px; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+  @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--good); color: #fff; padding: 14px 24px;
+    border-radius: 12px; font-weight: 600; font-size: 0.92rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3); z-index: 1000;
+    opacity: 0; transition: all 0.35s ease; pointer-events: none;
+    max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  footer { text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 32px 16px 12px; line-height: 1.6; }
+  footer .heart { color: var(--poor); }
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to main content</a>
+
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">🌿</div>
+    <div>
+      <div>AirWatch</div>
+      <div class="tagline">Breathe cleaner, live greener</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <label class="sr-only" for="locationSelect">Choose your city</label>
+    <select class="location-select" id="locationSelect" aria-label="Choose your city"></select>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to night mode">
+      <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+      <span id="themeLabel">Day</span>
+    </button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Main sections">
+  <button class="tab" role="tab" aria-selected="true" aria-controls="panel-dashboard" id="tab-dashboard" data-tab="dashboard">🏠 Dashboard</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="panel-map" id="tab-map" data-tab="map">🗺️ Pollution Map</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="panel-complaints" id="tab-complaints" data-tab="complaints">📢 Report Pollution</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="panel-analytics" id="tab-analytics" data-tab="analytics">📊 Analytics</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="panel-breathe" id="tab-breathe" data-tab="breathe">🌬️ Breathe Better</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="panel-admin" id="tab-admin" data-tab="admin">🔐 Admin</button>
+</nav>
+
+<main id="main">
+  <div class="sr-only" role="status" aria-live="polite" id="srStatus"></div>
+
+  <!-- DASHBOARD -->
+  <section class="panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
+    <section class="card hero">
+      <div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <div class="aqi-value" id="aqiValue">—</div>
+          <span class="live-badge" aria-hidden="true"><span class="live-dot"></span> LIVE</span>
+        </div>
+        <div class="aqi-label" id="aqiLabel">Loading…</div>
+        <div class="aqi-meta" id="aqiMeta">Fetching latest readings</div>
+        <span class="aqi-badge" id="aqiBadge">—</span>
+      </div>
+      <div>
+        <div class="advice" id="advice">
+          <strong>Health advisory</strong>
+          Advice will appear here based on current air quality.
+        </div>
+      </div>
+    </section>
+
+    <h2 class="section-title">📍 Live Monitoring Stations</h2>
+    <div class="grid grid-auto" id="stations"></div>
+
+    <h2 class="section-title">📈 24-Hour AQI Forecast</h2>
+    <section class="card chart-wrap">
+      <canvas id="forecastChart" role="img" aria-label="Line chart showing predicted AQI over 24 hours"></canvas>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--accent)"></span> Predicted AQI</span>
+        <span><span class="dot" style="background:var(--text-muted)"></span> Forecast range</span>
+      </div>
+    </section>
+
+    <h2 class="section-title">🧪 Pollutant Breakdown</h2>
+    <div class="grid grid-auto" id="pollutants"></div>
+
+    <h2 class="section-title">🔔 Active Alerts</h2>
+    <section class="card"><div id="alerts"></div></section>
+
+    <h2 class="section-title">🌍 Your Impact on the Planet</h2>
+    <section class="card">
+      <div class="eco-tip"><span class="icon">🚲</span><p><strong>Switch short car trips to walking or cycling</strong> Saves ~0.4 kg CO₂ per 2 km trip.</p></div>
+      <div class="eco-tip"><span class="icon">🌳</span><p><strong>Plant native trees near your home</strong> One mature tree absorbs up to 22 kg CO₂ per year.</p></div>
+      <div class="eco-tip"><span class="icon">💡</span><p><strong>Use public transport on poor AQI days</strong> Fewer cars = cleaner air for everyone.</p></div>
+      <div class="impact-bar">
+        <div class="impact-item"><div class="num" id="treesSaved">12</div><div class="cap">Trees equivalent</div></div>
+        <div class="impact-item"><div class="num" id="co2Saved">48</div><div class="cap">kg CO₂ saved</div></div>
+        <div class="impact-item"><div class="num" id="cleanDays">18</div><div class="cap">Clean-air days</div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- MAP -->
+  <section class="panel" id="panel-map" role="tabpanel" aria-labelledby="tab-map" hidden>
+    <h2 class="section-title">🗺️ Interactive City Pollution Map</h2>
+    <p style="color:var(--text-muted); margin-bottom:16px; font-size:0.92rem;">
+      Hover over each marker to see the zone name and AQI. Green = clean air, purple = severe pollution.
+    </p>
+    <section class="card" style="padding:12px;">
+      <svg viewBox="0 0 800 500" class="city-map" role="img" aria-label="City map showing air quality across different zones">
+        <rect width="800" height="500" fill="var(--map-bg)" />
+        <g stroke="var(--map-street)" stroke-width="3" opacity="0.6">
+          <line x1="0" y1="100" x2="800" y2="100"/>
+          <line x1="0" y1="200" x2="800" y2="200"/>
+          <line x1="0" y1="300" x2="800" y2="300"/>
+          <line x1="0" y1="400" x2="800" y2="400"/>
+          <line x1="120" y1="0" x2="120" y2="500"/>
+          <line x1="240" y1="0" x2="240" y2="500"/>
+          <line x1="360" y1="0" x2="360" y2="500"/>
+          <line x1="480" y1="0" x2="480" y2="500"/>
+          <line x1="600" y1="0" x2="600" y2="500"/>
+          <line x1="720" y1="0" x2="720" y2="500"/>
+        </g>
+        <path d="M -20 360 Q 150 320, 400 360 T 820 340" stroke="var(--map-water)" stroke-width="50" fill="none" opacity="0.55" stroke-linecap="round"/>
+        <ellipse cx="180" cy="320" rx="90" ry="70" fill="var(--map-park)" opacity="0.5"/>
+        <ellipse cx="120" cy="140" rx="60" ry="50" fill="var(--map-park)" opacity="0.5"/>
+        <ellipse cx="680" cy="120" rx="70" ry="55" fill="var(--map-park)" opacity="0.5"/>
+        <g fill="var(--map-industrial)" opacity="0.35">
+          <rect x="580" y="240" width="140" height="100" rx="6"/>
+          <rect x="620" y="350" width="80" height="60" rx="4"/>
+        </g>
+        <g fill="var(--map-buildings)" opacity="0.3">
+          <rect x="360" y="220" width="80" height="60" rx="3"/>
+          <rect x="440" y="200" width="60" height="80" rx="3"/>
+          <rect x="380" y="290" width="70" height="50" rx="3"/>
+        </g>
+        <g id="heatLayer"></g>
+        <g id="markerLayer"></g>
+      </svg>
+      <div class="map-legend">
+        <span><span class="dot" style="background:var(--good)"></span>Good (0-50)</span>
+        <span><span class="dot" style="background:var(--moderate)"></span>Moderate (51-100)</span>
+        <span><span class="dot" style="background:var(--poor)"></span>Poor (101-200)</span>
+        <span><span class="dot" style="background:var(--verypoor)"></span>Very Poor (201-300)</span>
+        <span><span class="dot" style="background:var(--severe)"></span>Severe (300+)</span>
+      </div>
+    </section>
+
+    <h2 class="section-title">📍 Zone Details</h2>
+    <div class="grid grid-auto" id="mapZones"></div>
+  </section>
+
+  <!-- COMPLAINTS -->
+  <section class="panel" id="panel-complaints" role="tabpanel" aria-labelledby="tab-complaints" hidden>
+    <h2 class="section-title">📢 Report a Pollution Source</h2>
+    <p style="color:var(--text-muted); margin-bottom:16px; font-size:0.92rem;">
+      Help your community — report industrial smoke, vehicle emissions, construction dust, or garbage burning. Your report is saved locally and visible to admins.
+    </p>
+
+    <div class="grid grid-2">
+      <section class="card">
+        <h3 style="margin-bottom:14px; font-size:1.05rem;">New Complaint</h3>
+        <form id="complaintForm">
+          <div class="form-row">
+            <label for="cName">Your name</label>
+            <input type="text" id="cName" maxlength="60" placeholder="e.g., Priya Sharma" required />
+          </div>
+          <div class="form-row">
+            <label for="cType">Type of pollution</label>
+            <select id="cType" required>
+              <option value="">Choose…</option>
+              <option value="industrial">🏭 Industrial smoke</option>
+              <option value="vehicle">🚗 Vehicle emissions</option>
+              <option value="construction">🏗️ Construction dust</option>
+              <option value="garbage">🔥 Garbage burning</option>
+              <option value="other">❓ Other</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="cLocation">Location / area</label>
+            <input type="text" id="cLocation" maxlength="100" placeholder="e.g., Near Sector 12 market" required />
+          </div>
+          <div class="form-row">
+            <label for="cDescription">Description (optional)</label>
+            <textarea id="cDescription" maxlength="400" placeholder="Any details that help authorities respond faster…"></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Submit Complaint</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h3 style="margin-bottom:14px; font-size:1.05rem;">Your Recent Complaints</h3>
+        <div id="complaintList"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ANALYTICS -->
+  <section class="panel" id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" hidden>
+    <h2 class="section-title">📊 Environmental Analytics</h2>
+
+    <div class="grid grid-auto" style="margin-bottom:20px;">
+      <div class="card stat-card"><div class="big" id="statAvgAqi">—</div><div class="cap">Average AQI today</div></div>
+      <div class="card stat-card"><div class="big" id="statCleanDays">—</div><div class="cap">Clean-air days (30d)</div></div>
+      <div class="card stat-card"><div class="big" id="statComplaints">0</div><div class="cap">Total complaints</div></div>
+      <div class="card stat-card"><div class="big" id="statResolved">0</div><div class="cap">Resolved complaints</div></div>
+    </div>
+
+    <h2 class="section-title">📊 AQI by Zone</h2>
+    <section class="card"><div id="zoneBarChart"></div></section>
+
+    <h2 class="section-title">📈 7-Day AQI Trend</h2>
+    <section class="card">
+      <svg id="trendChart" viewBox="0 0 800 240" style="width:100%; height:auto;" role="img" aria-label="7-day air quality trend line chart"></svg>
+    </section>
+
+    <h2 class="section-title">🥧 Complaint Distribution</h2>
+    <div class="grid grid-2">
+      <section class="card">
+        <svg id="donutChart" viewBox="0 0 200 200" style="width:100%; max-width:260px; height:auto; display:block; margin:auto;" role="img" aria-label="Donut chart of complaint types"></svg>
+      </section>
+      <section class="card"><div id="donutLegend"></div></section>
+    </div>
+
+    <h2 class="section-title">🔥 Most Polluted Zones</h2>
+    <section class="card"><div id="hotZones"></div></section>
+
+    <h2 class="section-title">📥 Export Report</h2>
+    <section class="card">
+      <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:12px;">Download today's air quality data and complaints as a CSV file.</p>
+      <button class="btn-primary" id="downloadReport" type="button">⬇️ Download CSV Report</button>
+    </section>
+  </section>
+
+  <!-- BREATHE BETTER (renamed from Learn) -->
+  <section class="panel" id="panel-breathe" role="tabpanel" aria-labelledby="tab-breathe" hidden>
+    <h2 class="section-title">🌬️ Breathe Better</h2>
+    <p style="color:var(--text-muted); margin-bottom:16px; font-size:0.95rem;">
+      Everything you need to understand air pollution — in plain language. Read a section, apply one tip, and you're already making a difference.
+    </p>
+
+    <section class="card">
+      <h3 style="margin-bottom:8px;">💡 What is AQI?</h3>
+      <p style="font-size:0.92rem; color:var(--text-muted);">
+        The <strong>Air Quality Index (AQI)</strong> is a number from 0 to 500 that tells you how clean or polluted the air is. Higher = worse. It's calculated from 6 major pollutants. Think of it as a "weather forecast for your lungs."
+      </p>
+      <div class="aqi-scale">
+        <div style="background:var(--good)"><div class="lbl">Good</div><div class="rng">0-50</div></div>
+        <div style="background:var(--moderate)"><div class="lbl">Moderate</div><div class="rng">51-100</div></div>
+        <div style="background:var(--poor)"><div class="lbl">Poor</div><div class="rng">101-200</div></div>
+        <div style="background:var(--verypoor)"><div class="lbl">Very Poor</div><div class="rng">201-300</div></div>
+        <div style="background:var(--severe)"><div class="lbl">Severe</div><div class="rng">300+</div></div>
+      </div>
+    </section>
+
+    <h2 class="section-title">🧪 Meet the Pollutants</h2>
+    <div class="grid grid-auto">
+      <div class="card pollutant-card"><div class="icon">🌫️</div><h4>PM2.5</h4><p>Tiny particles (2.5 microns) — 30× thinner than hair. Get deep into lungs and bloodstream. From traffic, industry, and burning.</p></div>
+      <div class="card pollutant-card"><div class="icon">💨</div><h4>PM10</h4><p>Larger dust particles. Cause coughing, sneezing, asthma flare-ups. From roads, construction, and dust storms.</p></div>
+      <div class="card pollutant-card"><div class="icon">🚗</div><h4>NO₂</h4><p>Nitrogen dioxide — brown gas from vehicles. Irritates airways, worsens asthma. High in traffic zones.</p></div>
+      <div class="card pollutant-card"><div class="icon">☀️</div><h4>O₃ (Ozone)</h4><p>Formed when sunlight hits pollution. Peaks in afternoon. Causes chest pain and reduced lung capacity.</p></div>
+      <div class="card pollutant-card"><div class="icon">🏭</div><h4>SO₂</h4><p>Sulfur dioxide — sharp smell, from burning coal/oil. Triggers breathing problems. Linked to acid rain.</p></div>
+      <div class="card pollutant-card"><div class="icon">💀</div><h4>CO</h4><p>Carbon monoxide — odorless gas from incomplete burning. Reduces oxygen in blood. Deadly indoors.</p></div>
+    </div>
+
+    <h2 class="section-title">❤️ Health Effects by AQI Level</h2>
+    <div class="card">
+      <div class="edu-item"><h3>🟢 Good (0-50)</h3><p>No risk. Perfect time for outdoor exercise and children's play. Open windows to air out your home.</p></div>
+      <div class="edu-item"><h3>🟡 Moderate (51-100)</h3><p>Most people fine. Very sensitive individuals (asthma, heart disease) may notice slight discomfort. Everyone can go outside.</p></div>
+      <div class="edu-item"><h3>🟠 Poor (101-200)</h3><p>Children, elderly, and people with heart/lung conditions should limit prolonged outdoor activity. Consider an N95 mask outdoors.</p></div>
+      <div class="edu-item"><h3>🔴 Very Poor (201-300)</h3><p>Health warning. Everyone feels effects. Avoid outdoor exercise. Keep windows closed, run air purifiers. Use masks if you must go out.</p></div>
+      <div class="edu-item"><h3>🟣 Severe (300+)</h3><p>Health emergency. Stay indoors. Avoid all outdoor activity. Follow local authority guidance. School may be cancelled.</p></div>
+    </div>
+
+    <h2 class="section-title">👥 Who's Most at Risk?</h2>
+    <div class="card">
+      <ul style="font-size:0.92rem; color:var(--text-muted); line-height:2; padding-left:20px;">
+        <li><strong>Children</strong> — lungs still developing, breathe faster, more time outdoors</li>
+        <li><strong>Elderly (65+)</strong> — reduced lung capacity, existing conditions</li>
+        <li><strong>Pregnant women</strong> — pollution can affect fetal development</li>
+        <li><strong>People with asthma / COPD</strong> — pollution triggers attacks</li>
+        <li><strong>Heart disease patients</strong> — pollution increases cardiac risk</li>
+        <li><strong>Outdoor workers</strong> — construction, delivery, traffic police</li>
+      </ul>
+    </div>
+
+    <h2 class="section-title">🛡️ How to Protect Yourself</h2>
+    <div class="card">
+      <div class="edu-item"><h3>😷 Wear the right mask</h3><p>N95 or N99 masks filter PM2.5. Regular cloth masks don't protect against fine particles.</p></div>
+      <div class="edu-item"><h3>🏠 Keep indoor air clean</h3><p>Close windows on high-AQI days. Use HEPA air purifiers. Avoid candles and incense indoors.</p></div>
+      <div class="edu-item"><h3>⏰ Time your outdoor activity</h3><p>Pollution is usually lowest early morning (5-7 AM). Avoid rush hours and afternoon ozone peaks.</p></div>
+      <div class="edu-item"><h3>🌿 Choose cleaner routes</h3><p>Walk on side streets away from main roads — pollution drops 30-50% just 50m from traffic.</p></div>
+    </div>
+
+    <h2 class="section-title">❓ Frequently Asked Questions</h2>
+    <div class="card">
+      <details class="faq-item"><summary>Is it safe to exercise outdoors today?</summary><p>If AQI is below 100, yes for most people. Between 100-200, prefer indoor exercise or early morning. Above 200, stay indoors.</p></details>
+      <details class="faq-item"><summary>Do air purifiers actually help?</summary><p>Yes — HEPA purifiers reduce indoor PM2.5 by 50-80%. Place them in the room you spend most time in. Change filters regularly.</p></details>
+      <details class="faq-item"><summary>Why is AQI worse in winter?</summary><p>Cold air traps pollutants near the ground ("inversion"), less rain to wash them away, and more burning for heat.</p></details>
+      <details class="faq-item"><summary>Can plants clean indoor air?</summary><p>Slightly — but you'd need dozens of plants per room to match a purifier. Nice to have, not a substitute.</p></details>
+      <details class="faq-item"><summary>What can I personally do?</summary><p>Use public transport, walk short trips, avoid burning waste, plant trees, and report pollution you witness. Small actions × millions of people = huge change.</p></details>
+    </div>
+
+    <section class="card" style="margin-top:20px; background:linear-gradient(135deg, rgba(52,211,153,0.12), rgba(13,110,253,0.08));">
+      <h3 style="margin-bottom:10px;">🌱 Your Daily Eco Pledge</h3>
+      <p style="font-size:0.92rem; color:var(--text-muted);">Every choice counts. Pick one action today:</p>
+      <div class="eco-tip"><span class="icon">🚶</span><p><strong>Walk instead of driving</strong> for trips under 2 km — saves ~0.4 kg CO₂ each time.</p></div>
+      <div class="eco-tip"><span class="icon">🌳</span><p><strong>Plant a tree</strong> — one mature tree absorbs 22 kg CO₂/year for decades.</p></div>
+      <div class="eco-tip"><span class="icon">♻️</span><p><strong>Never burn waste</strong> — one trash fire releases as much pollution as 100 cars running for a day.</p></div>
+      <div class="eco-tip"><span class="icon">🚌</span><p><strong>Take public transport</strong> on polluted days — reduces traffic AND your exposure.</p></div>
+    </section>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="panel" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+    <h2 class="section-title">🔐 Admin Dashboard</h2>
+    <p style="color:var(--text-muted); margin-bottom:16px; font-size:0.92rem;">
+      Manage citizen complaints, view station status, and configure alert thresholds.
+    </p>
+
+    <div class="grid grid-auto" style="margin-bottom:20px;">
+      <div class="card stat-card"><div class="big" id="admTotal">0</div><div class="cap">Total complaints</div></div>
+      <div class="card stat-card"><div class="big" id="admPending">0</div><div class="cap">Pending</div></div>
+      <div class="card stat-card"><div class="big" id="admProgress">0</div><div class="cap">In progress</div></div>
+      <div class="card stat-card"><div class="big" id="admResolved">0</div><div class="cap">Resolved</div></div>
+    </div>
+
+    <h2 class="section-title">📋 Manage Complaints</h2>
+    <section class="card"><div id="adminComplaintList"></div></section>
+
+    <h2 class="section-title">📡 Monitoring Stations</h2>
+    <section class="card"><div id="adminStations"></div></section>
+
+    <h2 class="section-title">⚙️ Alert Threshold</h2>
+    <section class="card">
+      <p style="font-size:0.92rem; color:var(--text-muted); margin-bottom:10px;">Notify citizens when AQI exceeds:</p>
+      <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <input type="range" id="thresholdSlider" min="50" max="300" value="150" step="10" style="flex:1; min-width:200px;" />
+        <span style="font-weight:800; font-size:1.3rem; color:var(--accent);" id="thresholdValue">150</span>
+      </div>
+    </section>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<footer>
+  © <span id="year"></span> AirWatch — Built with <span class="heart" aria-hidden="true">♥</span> for a cleaner planet.<br>
+  All data is simulated locally — no servers, no tracking, no API keys required.
+</footer>
+
+<script>
+"use strict";
+(function () {
+  /* ============ CONSTANTS ============ */
+  const STORAGE_THEME = "airwatch-theme";
+  const STORAGE_CITY = "airwatch-city";
+  const STORAGE_COMPLAINTS = "airwatch-complaints";
+  const REFRESH_MS = 30000;
+
+  const AQI_LEVELS = Object.freeze([
+    { max: 50, label: "Good", key: "good", advice: "Air quality is satisfactory. Enjoy outdoor activities — and keep the fresh air coming by walking or cycling!" },
+    { max: 100, label: "Moderate", key: "moderate", advice: "Acceptable for most people. Sensitive groups should limit prolonged outdoor exertion." },
+    { max: 200, label: "Poor", key: "poor", advice: "Sensitive groups should reduce outdoor activity. Consider an N95 mask if you must go out." },
+    { max: 300, label: "Very Poor", key: "verypoor", advice: "Avoid outdoor exertion. Keep windows closed and use an air purifier indoors." },
+    { max: Infinity, label: "Severe", key: "severe", advice: "Health emergency. Stay indoors and avoid all outdoor activity." }
+  ]);
+
+  const CITIES = Object.freeze([
+    { id: "mumbai", name: "Mumbai", baseline: 145, variance: 45 },
+    { id: "delhi", name: "Delhi", baseline: 265, variance: 70 },
+    { id: "bangalore", name: "Bangalore", baseline: 95, variance: 30 },
+    { id: "chennai", name: "Chennai", baseline: 110, variance: 35 },
+    { id: "kolkata", name: "Kolkata", baseline: 175, variance: 50 },
+    { id: "pune", name: "Pune", baseline: 120, variance: 38 },
+    { id: "london", name: "London", baseline: 55, variance: 20 },
+    { id: "newyork", name: "New York", baseline: 48, variance: 18 }
+  ]);
+
+  const MAP_ZONES = Object.freeze([
+    { id: "downtown", name: "Downtown Core", zone: "Central district", x: 400, y: 260, modifier: 1.15 },
+    { id: "riverside", name: "Riverside Park", zone: "Green zone", x: 180, y: 320, modifier: 0.55 },
+    { id: "industrial", name: "Industrial East", zone: "Industrial belt", x: 650, y: 290, modifier: 1.55 },
+    { id: "north", name: "North Residency", zone: "Residential", x: 380, y: 90, modifier: 0.85 },
+    { id: "school", name: "School Avenue", zone: "School zone", x: 300, y: 420, modifier: 1.20 },
+    { id: "highway", name: "Highway Junction", zone: "Traffic hub", x: 600, y: 440, modifier: 1.70 },
+    { id: "stadium", name: "Stadium Grounds", zone: "Recreation", x: 120, y: 140, modifier: 0.70 },
+    { id: "market", name: "Old Market", zone: "Commercial", x: 500, y: 380, modifier: 1.30 }
+  ]);
+
+  const POLLUTANT_TEMPLATES = Object.freeze([
+    { label: "PM2.5", ratio: 0.55, unit: "µg/m³", decimals: 0 },
+    { label: "PM10", ratio: 0.95, unit: "µg/m³", decimals: 0 },
+    { label: "NO₂", ratio: 0.30, unit: "ppb", decimals: 0 },
+    { label: "O₃", ratio: 0.42, unit: "ppb", decimals: 0 },
+    { label: "SO₂", ratio: 0.10, unit: "ppb", decimals: 0 },
+    { label: "CO", ratio: 0.007, unit: "ppm", decimals: 2 }
+  ]);
+
+  const ALERTS = Object.freeze([
+    { icon: "⚠️", title: "Pollution spike expected", desc: "Elevated readings forecast during evening rush hour. Sensitive groups take care.", on: true },
+    { icon: "🏫", title: "School zone advisory", desc: "Consider indoor recess if AQI exceeds 150 near schools.", on: true },
+    { icon: "🌙", title: "Night-time improvement", desc: "AQI typically drops overnight — ventilate your home after 10 PM.", on: false },
+    { icon: "🚴", title: "Cleanest route recommendation", desc: "Green-zone corridors show noticeably lower readings.", on: true }
+  ]);
+
+  const COMPLAINT_ICONS = { industrial: "🏭", vehicle: "🚗", construction: "🏗️", garbage: "🔥", other: "❓" };
+  const COMPLAINT_LABELS = { industrial: "Industrial smoke", vehicle: "Vehicle emissions", construction: "Construction dust", garbage: "Garbage burning", other: "Other pollution" };
+
+  /* ============ HELPERS ============ */
+  function classify(aqi) {
+    for (let i = 0; i < AQI_LEVELS.length; i++) {
+      if (aqi <= AQI_LEVELS[i].max) return AQI_LEVELS[i];
+    }
+    return AQI_LEVELS[AQI_LEVELS.length - 1];
+  }
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function announce(msg) {
+    const r = document.getElementById("srStatus");
+    if (!r) return;
+    r.textContent = "";
+    setTimeout(function () { r.textContent = msg; }, 100);
+  }
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 2800);
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  /* ============ SIMULATOR ============ */
+  const Simulator = (function () {
+    function timeFactor(h) {
+      const morning = Math.exp(-Math.pow(h - 8, 2) / 8);
+      const evening = Math.exp(-Math.pow(h - 19, 2) / 8);
+      const night = Math.exp(-Math.pow(h - 3, 2) / 10);
+      return 0.75 + 0.55 * morning + 0.65 * evening - 0.35 * night;
+    }
+    function weekendFactor(date) {
+      const d = date.getDay();
+      return (d === 0 || d === 6) ? 0.82 : 1.0;
+    }
+    function noise(seed) {
+      const x = Math.sin(seed * 12.9898) * 43758.5453;
+      return x - Math.floor(x);
+    }
+    function currentAqi(city, now) {
+      now = now || new Date();
+      const hour = now.getHours() + now.getMinutes() / 60;
+      const base = city.baseline * timeFactor(hour) * weekendFactor(now);
+      const drift = (noise(Math.floor(now.getTime() / 60000)) - 0.5) * city.variance * 0.5;
+      return Math.round(clamp(base + drift, 15, 450));
+    }
+    function forecast(city, now) {
+      now = now || new Date();
+      const out = [];
+      for (let i = 0; i < 9; i++) {
+        const f = new Date(now.getTime() + i * 3 * 3600000);
+        out.push({ h: i === 0 ? "Now" : "+" + (i * 3) + "h", aqi: currentAqi(city, f) });
+      }
+      return out;
+    }
+    function stations(city, now) {
+      now = now || new Date();
+      const base = currentAqi(city, now);
+      return MAP_ZONES.map(function (z, idx) {
+        const n = (noise(idx + Math.floor(now.getTime() / 60000)) - 0.5) * 25;
+        return { name: z.name, zone: z.zone, aqi: Math.round(clamp(base * z.modifier + n, 10, 500)) };
+      });
+    }
+    function pollutants(city, now) {
+      now = now || new Date();
+      const base = currentAqi(city, now);
+      return POLLUTANT_TEMPLATES.map(function (tpl, idx) {
+        const n = (noise(idx + 100 + Math.floor(now.getTime() / 60000)) - 0.5) * 0.1;
+        const v = base * tpl.ratio * (1 + n);
+        return { label: tpl.label, value: Number(v.toFixed(tpl.decimals)), unit: tpl.unit };
+      });
+    }
+    function trends(city, days) {
+      days = days || 7;
+      const out = [];
+      const now = new Date();
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(now.getTime() - i * 86400000);
+        const aqi = currentAqi(city, d);
+        out.push({
+          date: d.toLocaleDateString(undefined, { weekday: "short" }),
+          aqi: aqi
+        });
+      }
+      return out;
+    }
+    return { currentAqi: currentAqi, forecast: forecast, stations: stations, pollutants: pollutants, trends: trends };
+  })();
+
+  /* ============ STORAGE ============ */
+  const Complaints = (function () {
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_COMPLAINTS);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+    function save(list) {
+      try { localStorage.setItem(STORAGE_COMPLAINTS, JSON.stringify(list)); } catch (e) {}
+    }
+    function add(c) {
+      const list = load();
+      list.unshift({
+        id: "c_" + Date.now(),
+        name: c.name, type: c.type, location: c.location, description: c.description,
+        status: "pending", time: new Date().toISOString()
+      });
+      save(list);
+      return list;
+    }
+    function updateStatus(id, status) {
+      const list = load();
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].id === id) list[i].status = status;
+      }
+      save(list);
+      return list;
+    }
+    function all() { return load(); }
+    return { add: add, updateStatus: updateStatus, all: all };
+  })();
+
+  /* ============ STATE ============ */
+  const state = { city: CITIES[0], now: new Date() };
+
+  /* ============ THEME ============ */
+  const Theme = (function () {
+    const root = document.documentElement;
+    const btn = document.getElementById("themeToggle");
+    const label = document.getElementById("themeLabel");
+    function apply(t) {
+      root.setAttribute("data-theme", t);
+      label.textContent = t === "dark" ? "Night" : "Day";
+      btn.setAttribute("aria-pressed", String(t === "dark"));
+      try { localStorage.setItem(STORAGE_THEME, t); } catch (e) {}
+      if (window.Chart && window.Chart.redraw) window.Chart.redraw();
+      if (Analytics && Analytics.redrawCharts) Analytics.redrawCharts();
+    }
+    function init() {
+      let saved = null;
+      try { saved = localStorage.getItem(STORAGE_THEME); } catch (e) {}
+      if (saved !== "light" && saved !== "dark") {
+        saved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      apply(saved);
+      btn.addEventListener("click", function () {
+        const n = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        apply(n);
+        announce(n === "dark" ? "Night mode enabled" : "Day mode enabled");
+      });
+    }
+    return { init: init };
+  })();
+
+  /* ============ TABS ============ */
+  function initTabs() {
+    const tabs = document.querySelectorAll(".tab");
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        const target = tab.getAttribute("data-tab");
+        tabs.forEach(function (t) {
+          const selected = t === tab;
+          t.setAttribute("aria-selected", String(selected));
+        });
+        document.querySelectorAll(".panel").forEach(function (p) {
+          p.hidden = p.id !== "panel-" + target;
+        });
+        if (target === "map") MapRenderer.render();
+        if (target === "analytics") Analytics.render();
+        if (target === "admin") Admin.render();
+        if (target === "complaints") Complaints.render();
+      });
+    });
+  }
+
+  /* ============ DASHBOARD ============ */
+  const Dashboard = {
+    render: function () {
+      const aqi = Simulator.currentAqi(state.city, state.now);
+      const level = classify(aqi);
+      const time = state.now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("aqiValue").textContent = String(aqi);
+      document.getElementById("aqiLabel").textContent = state.city.name + " — " + level.label;
+      document.getElementById("aqiMeta").textContent = "Updated " + time + " • " + MAP_ZONES.length + " stations reporting";
+      const badge = document.getElementById("aqiBadge");
+      badge.textContent = level.label;
+      badge.style.background = cssVar("--" + level.key);
+      const advice = document.getElementById("advice");
+      advice.innerHTML = "";
+      advice.appendChild(el("strong", null, "Health advisory"));
+      advice.appendChild(document.createTextNode(level.advice));
+      this.renderStations();
+      this.renderPollutants();
+      this.renderAlerts();
+      Chart.draw();
+      announce("Current air quality is " + level.label + ", index " + aqi + ".");
+    },
+    renderStations: function () {
+      const c = document.getElementById("stations");
+      const frag = document.createDocumentFragment();
+      const stations = Simulator.stations(state.city, state.now);
+      stations.forEach(function (s) {
+        const lvl = classify(s.aqi);
+        const card = el("div", "card station");
+        const info = el("div");
+        info.appendChild(el("div", "name", s.name));
+        info.appendChild(el("div", "sub", s.zone));
+        const pill = el("span", "pill", s.aqi + " " + lvl.label);
+        pill.style.background = cssVar("--" + lvl.key);
+        pill.setAttribute("aria-label", s.name + ": AQI " + s.aqi + ", " + lvl.label);
+        card.appendChild(info);
+        card.appendChild(pill);
+        frag.appendChild(card);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    },
+    renderPollutants: function () {
+      const c = document.getElementById("pollutants");
+      const frag = document.createDocumentFragment();
+      const pollutants = Simulator.pollutants(state.city, state.now);
+      pollutants.forEach(function (p) {
+        const card = el("div", "card pollutant");
+        card.appendChild(el("div", "lbl", p.label));
+        card.appendChild(el("div", "val", String(p.value)));
+        card.appendChild(el("div", "unit", p.unit));
+        frag.appendChild(card);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    },
+    renderAlerts: function () {
+      const c = document.getElementById("alerts");
+      const frag = document.createDocumentFragment();
+      ALERTS.forEach(function (a, i) {
+        const row = el("div", "alert-row");
+        const info = el("div", "info");
+        const icon = el("span", "alert-icon", a.icon);
+        icon.setAttribute("aria-hidden", "true");
+        const tw = el("div", "alert-text");
+        tw.appendChild(el("strong", null, a.title));
+        tw.appendChild(el("p", null, a.desc));
+        info.appendChild(icon);
+        info.appendChild(tw);
+        const sw = el("label", "switch");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = a.on;
+        input.id = "alert-" + i;
+        input.setAttribute("aria-label", "Toggle alert: " + a.title);
+        const slider = el("span", "slider");
+        slider.setAttribute("aria-hidden", "true");
+        sw.appendChild(input);
+        sw.appendChild(slider);
+        row.appendChild(info);
+        row.appendChild(sw);
+        frag.appendChild(row);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    }
+  };
+
+  /* ============ FORECAST CHART ============ */
+  const Chart = (function () {
+    let canvas, ctx;
+    function draw() {
+      if (!canvas) {
+        canvas = document.getElementById("forecastChart");
+        if (!canvas) return;
+        ctx = canvas.getContext("2d");
+      }
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      const accent = cssVar("--accent");
+      const border = cssVar("--border");
+      const muted = cssVar("--text-muted");
+      const data = Simulator.forecast(state.city, state.now);
+      const W = rect.width, H = rect.height;
+      const padL = 42, padR = 16, padT = 16, padB = 28;
+      const cW = W - padL - padR, cH = H - padT - padB;
+      const vals = data.map(function (d) { return d.aqi; });
+      const minV = Math.min.apply(null, vals) - 20;
+      const maxV = Math.max.apply(null, vals) + 20;
+      function x(i) { return padL + (i / (data.length - 1)) * cW; }
+      function y(v) { return padT + cH - ((v - minV) / (maxV - minV)) * cH; }
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      ctx.font = "11px system-ui";
+      ctx.fillStyle = muted;
+      ctx.textAlign = "start";
+      for (let i = 0; i <= 4; i++) {
+        const gy = padT + (i / 4) * cH;
+        ctx.beginPath();
+        ctx.moveTo(padL, gy);
+        ctx.lineTo(W - padR, gy);
+        ctx.stroke();
+        ctx.fillText(String(Math.round(maxV - (i / 4) * (maxV - minV))), 6, gy + 4);
+      }
+      // range band
+      ctx.beginPath();
+      data.forEach(function (d, i) {
+        const yy = y(d.aqi + 15);
+        i === 0 ? ctx.moveTo(x(i), yy) : ctx.lineTo(x(i), yy);
+      });
+      for (let i = data.length - 1; i >= 0; i--) {
+        ctx.lineTo(x(i), y(data[i].aqi - 15));
+      }
+      ctx.closePath();
+      ctx.fillStyle = muted + "33";
+      ctx.fill();
+      // area
+      ctx.beginPath();
+      data.forEach(function (d, i) {
+        i === 0 ? ctx.moveTo(x(i), y(d.aqi)) : ctx.lineTo(x(i), y(d.aqi));
+      });
+      ctx.lineTo(x(data.length - 1), padT + cH);
+      ctx.lineTo(x(0), padT + cH);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + cH);
+      grad.addColorStop(0, accent + "55");
+      grad.addColorStop(1, accent + "00");
+      ctx.fillStyle = grad;
+      ctx.fill();
+      // line
+      ctx.beginPath();
+      data.forEach(function (d, i) {
+        i === 0 ? ctx.moveTo(x(i), y(d.aqi)) : ctx.lineTo(x(i), y(d.aqi));
+      });
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      // points
+      data.forEach(function (d, i) {
+        ctx.beginPath();
+        ctx.arc(x(i), y(d.aqi), 4, 0, Math.PI * 2);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = muted;
+        ctx.textAlign = "center";
+        ctx.fillText(d.h, x(i), H - 8);
+      });
+      ctx.textAlign = "start";
+    }
+    function redraw() { requestAnimationFrame(draw); }
+    return { draw: draw, redraw: redraw };
+  })();
+
+  /* ============ MAP RENDERER ============ */
+  const MapRenderer = {
+    render: function () {
+      const heat = document.getElementById("heatLayer");
+      const markers = document.getElementById("markerLayer");
+      const zones = document.getElementById("mapZones");
+      if (!heat || !markers || !zones) return;
+      const stations = Simulator.stations(state.city, state.now);
+      heat.innerHTML = "";
+      markers.innerHTML = "";
+      const ns = "http://www.w3.org/2000/svg";
+      MAP_ZONES.forEach(function (z, i) {
+        const s = stations[i];
+        const lvl = classify(s.aqi);
+        const color = cssVar("--" + lvl.key);
+        // heat circle
+        const c = document.createElementNS(ns, "circle");
+        c.setAttribute("cx", z.x);
+        c.setAttribute("cy", z.y);
+        c.setAttribute("r", "70");
+        c.setAttribute("fill", color);
+        c.setAttribute("opacity", "0.22");
+        heat.appendChild(c);
+        // marker group
+        const g = document.createElementNS(ns, "g");
+        g.setAttribute("class", "map-marker");
+        g.setAttribute("transform", "translate(" + z.x + "," + z.y + ")");
+        const outer = document.createElementNS(ns, "circle");
+        outer.setAttribute("r", "32");
+        outer.setAttribute("fill", color);
+        outer.setAttribute("opacity", "0.35");
+        outer.setAttribute("class", "pin-outer");
+        g.appendChild(outer);
+        const inner = document.createElementNS(ns, "circle");
+        inner.setAttribute("r", "22");
+        inner.setAttribute("fill", color);
+        inner.setAttribute("stroke", "#fff");
+        inner.setAttribute("stroke-width", "2.5");
+        g.appendChild(inner);
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("dy", ".35em");
+        txt.setAttribute("fill", "#fff");
+        txt.setAttribute("font-weight", "800");
+        txt.setAttribute("font-size", "13");
+        txt.textContent = String(s.aqi);
+        g.appendChild(txt);
+        const lbl = document.createElementNS(ns, "text");
+        lbl.setAttribute("y", "50");
+        lbl.setAttribute("text-anchor", "middle");
+        lbl.setAttribute("font-size", "11");
+        lbl.setAttribute("font-weight", "600");
+        lbl.setAttribute("fill", cssVar("--text"));
+        lbl.textContent = z.name;
+        g.appendChild(lbl);
+        const title = document.createElementNS(ns, "title");
+        title.textContent = z.name + " — AQI " + s.aqi + " (" + lvl.label + ")";
+        g.appendChild(title);
+        markers.appendChild(g);
+      });
+      // zone cards
+      const frag = document.createDocumentFragment();
+      stations.forEach(function (s, i) {
+        const z = MAP_ZONES[i];
+        const lvl = classify(s.aqi);
+        const card = el("div", "card station");
+        const info = el("div");
+        info.appendChild(el("div", "name", s.name));
+        info.appendChild(el("div", "sub", z.zone + " • AQI " + s.aqi));
+        const pill = el("span", "pill", lvl.label);
+        pill.style.background = cssVar("--" + lvl.key);
+        card.appendChild(info);
+        card.appendChild(pill);
+        frag.appendChild(card);
+      });
+      zones.innerHTML = "";
+      zones.appendChild(frag);
+    }
+  };
+
+  /* ============ COMPLAINTS RENDERER ============ */
+  const ComplaintsRenderer = {
+    render: function () {
+      const list = Complaints.all();
+      const c = document.getElementById("complaintList");
+      if (!c) return;
+      if (list.length === 0) {
+        c.innerHTML = "<p style='color:var(--text-muted);font-size:0.9rem;'>No complaints yet. Your reports will appear here.</p>";
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      list.slice(0, 8).forEach(function (item) {
+        const row = el("div", "complaint-item");
+        const icon = el("div", "complaint-icon", COMPLAINT_ICONS[item.type] || "❓");
+        const body = el("div", "complaint-body");
+        body.appendChild(el("strong", null, COMPLAINT_LABELS[item.type] || "Complaint"));
+        body.appendChild(el("p", null, item.location + (item.description ? " — " + item.description : "")));
+        const meta = el("div", "complaint-meta");
+        const status = el("span", "status-badge status-" + item.status,
+          item.status === "pending" ? "Pending" : item.status === "progress" ? "In Progress" : "Resolved");
+        meta.appendChild(status);
+        meta.appendChild(el("span", "complaint-time", new Date(item.time).toLocaleString()));
+        body.appendChild(meta);
+        row.appendChild(icon);
+        row.appendChild(body);
+        frag.appendChild(row);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    },
+    submit: function (e) {
+      e.preventDefault();
+      const name = document.getElementById("cName").value.trim();
+      const type = document.getElementById("cType").value;
+      const location = document.getElementById("cLocation").value.trim();
+      const description = document.getElementById("cDescription").value.trim();
+      if (!name || !type || !location) {
+        toast("Please fill in all required fields.");
+        return;
+      }
+      Complaints.add({ name: name, type: type, location: location, description: description });
+      document.getElementById("complaintForm").reset();
+      ComplaintsRenderer.render();
+      toast("✅ Complaint submitted! Admins will review it.");
+      announce("Complaint submitted successfully.");
+    }
+  };
+
+  /* ============ ANALYTICS ============ */
+  const Analytics = {
+    render: function () {
+      this.renderStats();
+      this.renderZoneBars();
+      this.renderTrend();
+      this.renderDonut();
+      this.renderHotZones();
+    },
+    renderStats: function () {
+      const stations = Simulator.stations(state.city, state.now);
+      const avg = Math.round(stations.reduce(function (a, s) { return a + s.aqi; }, 0) / stations.length);
+      document.getElementById("statAvgAqi").textContent = String(avg);
+      document.getElementById("statCleanDays").textContent = "18";
+      const all = Complaints.all();
+      document.getElementById("statComplaints").textContent = String(all.length);
+      document.getElementById("statResolved").textContent = String(all.filter(function (c) { return c.status === "resolved"; }).length);
+    },
+    renderZoneBars: function () {
+      const c = document.getElementById("zoneBarChart");
+      const stations = Simulator.stations(state.city, state.now);
+      const max = Math.max.apply(null, stations.map(function (s) { return s.aqi; }));
+      const frag = document.createDocumentFragment();
+      stations.forEach(function (s) {
+        const lvl = classify(s.aqi);
+        const row = el("div", "bar-row");
+        row.appendChild(el("span", "bar-label", s.name));
+        const track = el("div", "bar-track");
+        const fill = el("div", "bar-fill");
+        fill.style.width = ((s.aqi / max) * 100) + "%";
+        fill.style.background = cssVar("--" + lvl.key);
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el("span", "bar-value", String(s.aqi)));
+        frag.appendChild(row);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    },
+    renderTrend: function () {
+      const svg = document.getElementById("trendChart");
+      const ns = "http://www.w3.org/2000/svg";
+      const W = 800, H = 240;
+      const padL = 50, padR = 20, padT = 20, padB = 40;
+      const cW = W - padL - padR, cH = H - padT - padB;
+      const data = Simulator.trends(state.city, 7);
+      const vals = data.map(function (d) { return d.aqi; });
+      const minV = Math.max(0, Math.min.apply(null, vals) - 30);
+      const maxV = Math.max.apply(null, vals) + 30;
+      function x(i) { return padL + (i / (data.length - 1)) * cW; }
+      function y(v) { return padT + cH - ((v - minV) / (maxV - minV)) * cH; }
+      const accent = cssVar("--accent");
+      const border = cssVar("--border");
+      const muted = cssVar("--text-muted");
+      svg.innerHTML = "";
+      // grid
+      for (let i = 0; i <= 4; i++) {
+        const gy = padT + (i / 4) * cH;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", padL); line.setAttribute("y1", gy);
+        line.setAttribute("x2", W - padR); line.setAttribute("y2", gy);
+        line.setAttribute("stroke", border);
+        line.setAttribute("stroke-width", "1");
+        svg.appendChild(line);
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", 6); txt.setAttribute("y", gy + 4);
+        txt.setAttribute("font-size", "11");
+        txt.setAttribute("fill", muted);
+        txt.textContent = String(Math.round(maxV - (i / 4) * (maxV - minV)));
+        svg.appendChild(txt);
+      }
+      // line
+      let d = "";
+      data.forEach(function (p, i) {
+        d += (i === 0 ? "M" : "L") + x(i) + " " + y(p.aqi) + " ";
+      });
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("stroke", accent);
+      path.setAttribute("stroke-width", "3");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(path);
+      // points + labels
+      data.forEach(function (p, i) {
+        const circle = document.createElementNS(ns, "circle");
+        circle.setAttribute("cx", x(i)); circle.setAttribute("cy", y(p.aqi));
+        circle.setAttribute("r", "5");
+        circle.setAttribute("fill", accent);
+        circle.setAttribute("stroke", "#fff");
+        circle.setAttribute("stroke-width", "2");
+        svg.appendChild(circle);
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", x(i)); txt.setAttribute("y", H - 12);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("font-size", "11");
+        txt.setAttribute("fill", muted);
+        txt.textContent = p.date;
+        svg.appendChild(txt);
+      });
+    },
+    renderDonut: function () {
+      const svg = document.getElementById("donutChart");
+      const ns = "http://www.w3.org/2000/svg";
+      const all = Complaints.all();
+      const counts = { industrial: 0, vehicle: 0, construction: 0, garbage: 0, other: 0 };
+      all.forEach(function (c) { if (counts[c.type] !== undefined) counts[c.type]++; });
+      // Add some demo data so the donut isn't empty on fresh install
+      const demo = { industrial: 8, vehicle: 12, construction: 5, garbage: 7, other: 2 };
+      const total = Object.keys(counts).reduce(function (sum, k) { return sum + counts[k] + demo[k]; }, 0);
+      const colors = { industrial: "#7b1fa2", vehicle: "#c2410c", construction: "#b8860b", garbage: "#b01752", other: "#52606d" };
+      svg.innerHTML = "";
+      const cx = 100, cy = 100, r = 70, sw = 30;
+      const circ = 2 * Math.PI * r;
+      let offset = 0;
+      Object.keys(counts).forEach(function (key) {
+        const val = counts[key] + demo[key];
+        const frac = val / total;
+        const len = frac * circ;
+        const c = document.createElementNS(ns, "circle");
+        c.setAttribute("cx", cx); c.setAttribute("cy", cy);
+        c.setAttribute("r", r);
+        c.setAttribute("fill", "none");
+        c.setAttribute("stroke", colors[key]);
+        c.setAttribute("stroke-width", sw);
+        c.setAttribute("stroke-dasharray", len + " " + (circ - len));
+        c.setAttribute("stroke-dashoffset", -offset);
+        c.setAttribute("transform", "rotate(-90 " + cx + " " + cy + ")");
+        svg.appendChild(c);
+        offset += len;
+      });
+      const center = document.createElementNS(ns, "text");
+      center.setAttribute("x", cx); center.setAttribute("y", cy - 4);
+      center.setAttribute("text-anchor", "middle");
+      center.setAttribute("font-size", "22");
+      center.setAttribute("font-weight", "800");
+      center.setAttribute("fill", cssVar("--text"));
+      center.textContent = String(total);
+      svg.appendChild(center);
+      const sub = document.createElementNS(ns, "text");
+      sub.setAttribute("x", cx); sub.setAttribute("y", cy + 16);
+      sub.setAttribute("text-anchor", "middle");
+      sub.setAttribute("font-size", "11");
+      sub.setAttribute("fill", cssVar("--text-muted"));
+      sub.textContent = "total reports";
+      svg.appendChild(sub);
+      // legend
+      const legend = document.getElementById("donutLegend");
+      legend.innerHTML = "";
+      Object.keys(counts).forEach(function (key) {
+        const row = el("div", "hot-zone");
+        const dot = el("span", "dot");
+        dot.style.background = colors[key];
+        row.appendChild(dot);
+        const info = el("div", "info");
+        info.appendChild(el("strong", null, COMPLAINT_LABELS[key] || key));
+        info.appendChild(el("small", null, (counts[key] + demo[key]) + " reports"));
+        row.appendChild(info);
+        legend.appendChild(row);
+      });
+    },
+    renderHotZones: function () {
+      const c = document.getElementById("hotZones");
+      const stations = Simulator.stations(state.city, state.now);
+      const sorted = stations.slice().sort(function (a, b) { return b.aqi - a.aqi; });
+      const max = sorted[0].aqi;
+      const frag = document.createDocumentFragment();
+      sorted.forEach(function (s, i) {
+        const lvl = classify(s.aqi);
+        const row = el("div", "hot-zone");
+        const rank = el("div", "rank", String(i + 1));
+        rank.style.background = cssVar("--" + lvl.key);
+        row.appendChild(rank);
+        const info = el("div", "info");
+        info.appendChild(el("strong", null, s.name));
+        info.appendChild(el("small", null, s.zone + " • " + lvl.label));
+        row.appendChild(info);
+        const barWrap = el("div", "bar-track");
+        barWrap.style.flex = "0 0 100px";
+        const bar = el("div", "bar-fill");
+        bar.style.width = ((s.aqi / max) * 100) + "%";
+        bar.style.background = cssVar("--" + lvl.key);
+        barWrap.appendChild(bar);
+        row.appendChild(barWrap);
+        frag.appendChild(row);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    },
+    redrawCharts: function () {
+      if (document.getElementById("panel-analytics").hidden) return;
+      this.renderTrend();
+      this.renderDonut();
+    },
+    downloadCsv: function () {
+      const rows = [["Zone", "Zone Type", "AQI", "Level"]];
+      const stations = Simulator.stations(state.city, state.now);
+      stations.forEach(function (s) {
+        const lvl = classify(s.aqi);
+        rows.push([s.name, s.zone, s.aqi, lvl.label]);
+      });
+      const complaints = Complaints.all();
+      if (complaints.length > 0) {
+        rows.push([]);
+        rows.push(["Complaints"]);
+        rows.push(["Type", "Location", "Status", "Time"]);
+        complaints.forEach(function (c) {
+          rows.push([COMPLAINT_LABELS[c.type] || c.type, c.location, c.status, c.time]);
+        });
+      }
+      const csv = rows.map(function (r) {
+        return r.map(function (cell) {
+          const s = String(cell == null ? "" : cell);
+          return '"' + s.replace(/"/g, '""') + '"';
+        }).join(",");
+      }).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "airwatch-report-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("📥 Report downloaded!");
+    }
+  };
+
+  /* ============ ADMIN ============ */
+  const Admin = {
+    render: function () {
+      const all = Complaints.all();
+      document.getElementById("admTotal").textContent = String(all.length);
+      document.getElementById("admPending").textContent = String(all.filter(function (c) { return c.status === "pending"; }).length);
+      document.getElementById("admProgress").textContent = String(all.filter(function (c) { return c.status === "progress"; }).length);
+      document.getElementById("admResolved").textContent = String(all.filter(function (c) { return c.status === "resolved"; }).length);
+      this.renderComplaints();
+      this.renderStations();
+    },
+    renderComplaints: function () {
+      const c = document.getElementById("adminComplaintList");
+      const all = Complaints.all();
+      if (all.length === 0) {
+        c.innerHTML = "<p style='color:var(--text-muted);font-size:0.9rem;'>No complaints to manage yet.</p>";
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      all.forEach(function (item) {
+        const row = el("div", "complaint-item");
+        const icon = el("div", "complaint-icon", COMPLAINT_ICONS[item.type] || "❓");
+        const body = el("div", "complaint-body");
+        body.appendChild(el("strong", null, COMPLAINT_LABELS[item.type] || "Complaint"));
+        body.appendChild(el("p", null, "By " + item.name + " — " + item.location + (item.description ? " (" + item.description + ")" : "")));
+        const meta = el("div", "complaint-meta");
+        const status = el("span", "status-badge status-" + item.status,
+          item.status === "pending" ? "Pending" : item.status === "progress" ? "In Progress" : "Resolved");
+        meta.appendChild(status);
+        meta.appendChild(el("span", "complaint-time", new Date(item.time).toLocaleString()));
+        meta.appendChild(el("button", "btn-secondary btn-small", "Mark Pending"));
+        meta.lastChild.setAttribute("type", "button");
+        meta.lastChild.addEventListener("click", function () {
+          Complaints.updateStatus(item.id, "pending");
+          Admin.render();
+        });
+        meta.appendChild(el("button", "btn-secondary btn-small", "In Progress"));
+        meta.lastChild.setAttribute("type", "button");
+        meta.lastChild.addEventListener("click", function () {
+          Complaints.updateStatus(item.id, "progress");
+          Admin.render();
+        });
+        meta.appendChild(el("button", "btn-secondary btn-small", "Resolved"));
+        meta.lastChild.setAttribute("type", "button");
+        meta.lastChild.addEventListener("click", function () {
+          Complaints.updateStatus(item.id, "resolved");
+          Admin.render();
+          toast("✅ Marked as resolved.");
+        });
+        body.appendChild(meta);
+        row.appendChild(icon);
+        row.appendChild(body);
+        frag.appendChild(row);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    },
+    renderStations: function () {
+      const c = document.getElementById("adminStations");
+      const stations = Simulator.stations(state.city, state.now);
+      const frag = document.createDocumentFragment();
+      stations.forEach(function (s) {
+        const lvl = classify(s.aqi);
+        const row = el("div", "station");
+        row.style.padding = "10px 0";
+        row.style.borderBottom = "1px solid var(--border)";
+        const info = el("div");
+        info.appendChild(el("div", "name", s.name));
+        info.appendChild(el("div", "sub", s.zone));
+        const pill = el("span", "pill", s.aqi + " " + lvl.label);
+        pill.style.background = cssVar("--" + lvl.key);
+        row.appendChild(info);
+        row.appendChild(pill);
+        frag.appendChild(row);
+      });
+      c.innerHTML = "";
+      c.appendChild(frag);
+    }
+  };
+
+  /* ============ INIT ============ */
+  function init() {
+    document.getElementById("year").textContent = String(new Date().getFullYear());
+
+    // populate city dropdown
+    const sel = document.getElementById("locationSelect");
+    CITIES.forEach(function (city) {
+      const opt = document.createElement("option");
+      opt.value = city.id;
+      opt.textContent = city.name;
+      sel.appendChild(opt);
+    });
+    let savedCity = null;
+    try { savedCity = localStorage.getItem(STORAGE_CITY); } catch (e) {}
+    if (savedCity) {
+      const found = CITIES.find(function (c) { return c.id === savedCity; });
+      if (found) state.city = found;
+    }
+    sel.value = state.city.id;
+    sel.addEventListener("change", function () {
+      const found = CITIES.find(function (c) { return c.id === sel.value; });
+      if (found) {
+        state.city = found;
+        try { localStorage.setItem(STORAGE_CITY, found.id); } catch (e) {}
+        state.now = new Date();
+        Dashboard.render();
+        MapRenderer.render();
+        if (!document.getElementById("panel-analytics").hidden) Analytics.render();
+        if (!document.getElementById("panel-admin").hidden) Admin.render();
+        toast("Now showing " + found.name);
+      }
+    });
+
+    Theme.init();
+    initTabs();
+    Dashboard.render();
+    ComplaintsRenderer.render();
+
+    // Complaint form
+    document.getElementById("complaintForm").addEventListener("submit", ComplaintsRenderer.submit);
+
+    // Download report
+    document.getElementById("downloadReport").addEventListener("click", function () {
+      Analytics.downloadCsv();
+    });
+
+    // Threshold slider
+    const slider = document.getElementById("thresholdSlider");
+    const thresholdValue = document.getElementById("thresholdValue");
+    if (slider) {
+      slider.addEventListener("input", function () {
+        thresholdValue.textContent = slider.value;
+      });
+    }
+
+    // Auto-refresh every 30 seconds
+    setInterval(function () {
+      state.now = new Date();
+      if (!document.getElementById("panel-dashboard").hidden) Dashboard.render();
+      if (!document.getElementById("panel-map").hidden) MapRenderer.render();
+    }, REFRESH_MS);
+
+    // redraw chart on resize
+    let resizeTimer;
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (!document.getElementById("panel-dashboard").hidden) Chart.draw();
+        Analytics.redrawCharts();
+      }, 150);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
